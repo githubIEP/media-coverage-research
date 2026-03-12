@@ -46,3 +46,75 @@ df <- read.delim("02_data/raw/GDELT2026/Mentions.CSV",
 colnames(df) <- mentions_headers
 
 write.csv(df, "02_data/processed/GDELT_Sample_Mentions_Clean.csv", row.names = FALSE)
+
+
+### GDELT Checking Country Codes
+library(countrycode)
+library(tidyverse)
+
+# Load your export
+data <- read_csv("02_data/processed/GPI2026/gdelt_country_month.csv")
+acled <- read_csv("02_data/processed/GPI2026/acled_monthly_deaths.csv")
+colnames(acled)
+head(acled)
+
+library(countrycode)
+manual_fixes <- tribble(
+  ~fips,  ~iso3c,        ~entity_name,
+  "GZ",   "PSE",         "Gaza Strip",
+  "KV",   "XKX",         "Kosovo",
+  "OD",   "SSD",         "South Sudan",
+  "RB",   "SRB",         "Serbia",
+  "RN",   "MAF",         "Saint Martin",
+  "YI",   "YEM",         "Yemen",
+  "OS",   "AUS",         "Coral Sea Islands",   # Australian territory
+  "WQ",   "UMI",         "Wake Island",         # US minor outlying islands
+  "DQ",   "UMI",         "Jarvis Island",       # US minor outlying islands
+  "JQ",   "UMI",         "Johnston Atoll",      # US minor outlying islands
+  "OC",   "OPEN_SEA",    "Open Sea",            # no sovereign territory
+  "PF",   "PARACEL",     "Paracel Islands",     # disputed, no ISO
+  "PG",   "SPRATLY",     "Spratly Islands"      # disputed, no ISO
+)
+
+data <- data %>%
+  left_join(manual_fixes, by = "fips", suffix = c("", "_manual")) %>%
+  mutate(
+    iso3c = coalesce(iso3c, iso3c_manual),
+    entity_name = coalesce(entity_name, country_name)
+  ) %>%
+  select(-iso3c_manual, -entity_name_manual)
+
+# Verify nothing is silently unmatched
+still_missing <- data %>% filter(is.na(iso3c)) %>% count(fips, sort = TRUE)
+print(still_missing)
+
+head(data)
+options(width = 100)
+
+manual_fixes <- tribble(
+  ~fips,  ~iso3c_fix,    ~entity_name,
+  "GZ",   "PSE",         "Gaza Strip",
+  "KV",   "XKX",         "Kosovo",
+  "OD",   "SSD",         "South Sudan",
+  "RB",   "SRB",         "Serbia",
+  "RN",   "MAF",         "Saint Martin",
+  "YI",   "YEM",         "Yemen",
+  "OS",   "AUS",         "Coral Sea Islands",
+  "WQ",   "UMI",         "Wake Island",
+  "DQ",   "UMI",         "Jarvis Island",
+  "JQ",   "UMI",         "Johnston Atoll",
+  "OC",   "OPEN_SEA",    "Open Sea",
+  "PF",   "PARACEL",     "Paracel Islands",
+  "PG",   "SPRATLY",     "Spratly Islands"
+)
+
+data <- data %>%
+  left_join(manual_fixes, by = "fips") %>%
+  mutate(iso3c = coalesce(iso3c, iso3c_fix)) %>%
+  select(-iso3c_fix, -entity_name)
+
+# Verify
+data %>% filter(fips %in% c("GZ", "KV", "OD")) %>% select(fips, iso3c) %>% head(10)
+
+data %>% filter(is.na(iso3c)) %>% count(fips, sort = TRUE)
+head(data)

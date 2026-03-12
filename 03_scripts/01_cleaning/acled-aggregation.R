@@ -1,28 +1,38 @@
 # ACLED Aggregation Script
 # Fetches ACLED data via API and aggregates to country/year/month level
 
-library(acledR)
 library(tidyverse)
 library(lubridate)
+library(countrycode)
 
-# --- ACLED API Configuration ---
-ACLED_API_EMAIL <- "tmorgan@economicsandpeace.org"
-ACLED_API_PASSWORD <- "myACLEDpassword!"
+# --- Data Loading ---
+# Option 1: Load from existing RDS file (faster, no API call needed)
+USE_CACHED_RDS <- TRUE
 
-# Fetch ACLED data from API (2015-2024)
-cat("Fetching ACLED data from API (2015-2024)...\n")
-cat("Note: ACLED coverage is only global from 2022 onwards\n\n")
+if (USE_CACHED_RDS && file.exists("02_data/raw/GPI2026/ACLED_API_2015_2024.rds")) {
+  cat("Loading ACLED data from cached RDS file...\n")
+  acled_raw <- readRDS("02_data/raw/GPI2026/ACLED_API_2015_2024.rds")
+  cat("Loaded", nrow(acled_raw), "rows from RDS\n")
+} else {
+  # Option 2: Fetch from API
+  library(acledR)
+  ACLED_API_EMAIL <- "tmorgan@economicsandpeace.org"
+  ACLED_API_PASSWORD <- "myACLEDpassword!"
 
-acled_raw <- acled_api(
-  email = ACLED_API_EMAIL,
-  password = ACLED_API_PASSWORD,
-  start_date = "2015-01-01",
-  end_date = "2024-12-31"
-)
+  cat("Fetching ACLED data from API (2015-2024)...\n")
+  cat("Note: ACLED coverage is only global from 2022 onwards\n\n")
 
-# Save raw API data to RDS for future use
-saveRDS(acled_raw, "02_data/raw/GPI2026/ACLED_API_2015_2024.rds")
-cat("Raw API data saved to 02_data/raw/GPI2026/ACLED_API_2015_2024.rds\n")
+  acled_raw <- acled_api(
+    email = ACLED_API_EMAIL,
+    password = ACLED_API_PASSWORD,
+    start_date = "2015-01-01",
+    end_date = "2024-12-31"
+  )
+
+  # Save raw API data to RDS for future use
+  saveRDS(acled_raw, "02_data/raw/GPI2026/ACLED_API_2015_2024.rds")
+  cat("Raw API data saved to 02_data/raw/GPI2026/ACLED_API_2015_2024.rds\n")
+}
 
 # --- Schema Exploration ---
 cat("\n=== ACLED Schema Exploration ===\n")
@@ -100,9 +110,10 @@ acled_filtered <- acled_filtered %>%
 cat("\nEvents with international actors:", sum(acled_filtered$is_international), "\n")
 
 # Extract month and aggregate
+# Note: ACLED API returns 'iso' field with numeric ISO codes - we convert to iso3c for GDELT matching
 acled_aggregated <- acled_filtered %>%
   mutate(month = month(ymd(event_date))) %>%
-  group_by(year, month, country) %>%
+  group_by(year, month, country, iso) %>%
   summarise(
     deaths = sum(fatalities, na.rm = TRUE),
     battles_count = sum(event_type == "Battles"),
@@ -112,9 +123,22 @@ acled_aggregated <- acled_filtered %>%
     actors_international = as.integer(any(is_international == 1)),
     .groups = "drop"
   ) %>%
-  select(year, month, country, deaths, battles_count, violence_civilians_count,
+  # Convert numeric ISO to 3-letter ISO code (iso3c) for GDELT matching
+  # Kosovo (iso=0) doesn't have official ISO code, use XKX (unofficial but widely used)
+  mutate(iso3c = case_when(
+    country == "Kosovo" ~ "XKX",
+    TRUE ~ countrycode(iso, origin = "iso3n", destination = "iso3c")
+  )) %>%
+  select(year, month, iso3c, country, deaths, battles_count, violence_civilians_count,
          explosions_count, event_count, actors_international) %>%
   arrange(year, month, country)  # Ordered oldest to most recent
+
+# Check for any failed conversions
+failed_iso <- acled_aggregated %>% filter(is.na(iso3c)) %>% distinct(country)
+if (nrow(failed_iso) > 0) {
+  cat("\nWarning: Failed to convert ISO codes for these countries:\n")
+  print(failed_iso)
+}
 
 # Output to CSV
 write_csv(acled_aggregated, "02_data/processed/GPI2026/acled_monthly_deaths.csv")
@@ -122,3 +146,5 @@ write_csv(acled_aggregated, "02_data/processed/GPI2026/acled_monthly_deaths.csv"
 cat("\nAggregation complete. Output saved to 02_data/processed/GPI2026/acled_monthly_deaths.csv\n")
 cat("Output rows:", nrow(acled_aggregated), "\n")
 cat("\nOutput columns:", paste(names(acled_aggregated), collapse = ", "), "\n")
+
+head(acled_aggregated)
