@@ -1,0 +1,13 @@
+.Rproj.user
+.Rhistory
+.RData
+.Ruserdata
+
+# Data files (too large for GitHub)
+02_data/raw/
+02_data/processed/*.rds
+02_data/processed/*.xlsx
+02_data/processed/*.csv
+*.rds
+*.xlsx
+*.csv
