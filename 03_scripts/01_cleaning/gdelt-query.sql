@@ -237,3 +237,66 @@ FROM (
 WHERE country_code IS NOT NULL              -- filters BEFORE grouping
 GROUP BY 1, 2
 ORDER BY country_code, year_month;
+
+
+-- COMPLETE QUERY
+
+WITH conflict_events AS (
+  SELECT
+    GLOBALEVENTID,
+    ActionGeo_CountryCode                         AS country_code,
+    CAST(MonthYear AS STRING)                     AS year_month,
+    EventRootCode,
+    GoldsteinScale,
+    QuadClass
+  FROM `gdelt-bq.gdeltv2.events_partitioned`
+  WHERE
+    _PARTITIONTIME BETWEEN TIMESTAMP('2015-01-01') AND TIMESTAMP('2024-12-31')
+    AND SQLDATE BETWEEN 20150101 AND 20241231
+    AND EventRootCode IN ('14', '18', '19', '20')
+    AND ActionGeo_CountryCode IS NOT NULL
+    AND ActionGeo_CountryCode != ''
+),
+
+event_mentions AS (
+  SELECT
+    GLOBALEVENTID,
+    MentionIdentifier,
+    Confidence,
+    MentionDocTone,
+    REGEXP_EXTRACT(MentionIdentifier, r'https?://(?:www\.)?([^/]+)') AS source_domain
+  FROM `gdelt-bq.gdeltv2.eventmentions_partitioned`
+  WHERE
+    _PARTITIONTIME BETWEEN TIMESTAMP('2015-01-01') AND TIMESTAMP('2024-12-31')
+    AND EventTimeDate BETWEEN 20150101000000 AND 20241231235959
+),
+
+joined AS (
+  SELECT
+    e.country_code,
+    e.year_month,
+    e.EventRootCode,
+    e.GoldsteinScale,
+    e.QuadClass,
+    e.GLOBALEVENTID,
+    m.source_domain,
+    m.MentionIdentifier,
+    m.Confidence,
+    m.MentionDocTone
+  FROM conflict_events e
+  LEFT JOIN event_mentions m ON e.GLOBALEVENTID = m.GLOBALEVENTID
+)
+
+-- Level 1: country/month/CAMEO aggregate
+SELECT
+  country_code,
+  year_month,
+  EventRootCode,
+  COUNT(DISTINCT GLOBALEVENTID)           AS distinct_event_count,
+  COUNT(DISTINCT MentionIdentifier)       AS total_articles,
+  COUNT(DISTINCT source_domain)           AS unique_source_count,
+  AVG(GoldsteinScale)                     AS avg_goldstein,
+  AVG(MentionDocTone)                     AS avg_tone
+FROM joined
+GROUP BY 1, 2, 3
+ORDER BY country_code, year_month;

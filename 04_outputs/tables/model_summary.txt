@@ -1,0 +1,39 @@
+COVERAGE GAP REGRESSION MODEL
+==============================
+
+Model: coverage_gap ~ continent + log_gdp_pc + log_population +
+       english_official + western_military + dominant_event_type +
+       log_dist_dc + log_dist_brussels
+
+
+Call:
+lm(formula = coverage_gap ~ continent + log_gdp_pc + log_population + 
+    english_official + western_military + dominant_event_type + 
+    log_dist_dc + log_dist_brussels, data = reg_data)
+
+Residuals:
+     Min       1Q   Median       3Q      Max 
+-2.74471 -0.42063  0.00378  0.42838  1.90526 
+
+Coefficients:
+                                      Estimate Std. Error t value Pr(>|t|)    
+(Intercept)                           -3.98766    0.81700  -4.881 1.24e-06 ***
+continentAmericas                     -0.18582    0.14510  -1.281  0.20062    
+continentAsia                          0.48047    0.06412   7.494 1.55e-13 ***
+continentEurope                        0.49702    0.12429   3.999 6.86e-05 ***
+continentOceania                      -0.50256    0.28059  -1.791  0.07361 .  
+log_gdp_pc                             0.28906    0.02498  11.570  < 2e-16 ***
+log_population                         0.27353    0.01658  16.496  < 2e-16 ***
+english_official                       0.23767    0.05685   4.181 3.18e-05 ***
+western_military                       0.13304    0.06395   2.080  0.03778 *  
+dominant_event_typeexplosions          0.18517    0.08229   2.250  0.02466 *  
+dominant_event_typeviolence_civilians -0.05712    0.05500  -1.039  0.29930    
+log_dist_dc                           -0.27279    0.10131  -2.693  0.00722 ** 
+log_dist_brussels                     -0.06665    0.06525  -1.021  0.30736    
+---
+Signif. codes:  0 '***' 0.001 '**' 0.01 '*' 0.05 '.' 0.1 ' ' 1
+
+Residual standard error: 0.6524 on 932 degrees of freedom
+Multiple R-squared:  0.5363,	Adjusted R-squared:  0.5303 
+F-statistic: 89.82 on 12 and 932 DF,  p-value: < 2.2e-16
+
